@@ -1,0 +1,11 @@
+site_name: 'dappertable'
+site_description: 'Formatted, paginated text tables for bots and CLI tools, with CJK double-width handling'
+
+nav:
+  - Home: README.md
+  - Development: DEVELOPMENT.md
+  - Agents/Conventions: AGENTS.md
+  - Contributing: CONTRIBUTING.md
+
+plugins:
+  - techdocs-core

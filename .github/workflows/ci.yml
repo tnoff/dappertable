@@ -108,7 +108,7 @@ jobs:
       container_image: iad.ocir.io/tnoff/ci-base-images:spellcheck
 
   # One job per interpreter, in parallel. The versions are the `env_list` in tox.ini: keep the two in step.
-  # No system libraries are needed: aiohttp and urllib3 ship wheels.
+  # No system libraries are needed: the dependencies ship wheels.
   test:
     name: Tests (${{ matrix.python }})
     needs: changes
