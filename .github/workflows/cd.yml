@@ -4,13 +4,13 @@ name: CD
 # changelog fragments, pushes the fold commit with `[skip ci]` (so that push starts no second run), tags that
 # same commit, creates the GitHub release, and tells fleet-mirror to push the repo to its GitLab copy.
 #
-# This replaces release.yml's two-pass design (a fold run, then a tag run triggered by the fold push) and mirror.yml
-# (which also fired on the tag push). A merge that cuts a release used to start two
+# This replaces release.yml's two-pass design (a fold run, then a tag run triggered by the fold push), mirror.yml
+# (which also fired on the tag push) and techdocs-publish.yml. A merge that cuts a release used to start two
 # Release runs and three Mirror runs.
 #
 # What runs depends on what the push changed (see the `scope` step): the release steps only when VERSION moved,
-# and the mirror on every push. A merge that is not a release therefore checks out and mirrors, and mints no App
-# token. A fragment merged WITHOUT a version
+# the TechDocs job only when the docs changed, and the mirror on every push. A docs-only merge therefore checks
+# out, mirrors and publishes the docs, and mints no App token for a release. A fragment merged WITHOUT a version
 # bump waits in changelog.d/ and is folded by the next bump, instead of failing the fold (assemble-changelog
 # refuses to file a fragment under a version that is already released).
 #
@@ -39,6 +39,7 @@ jobs:
       contents: write
     outputs:
       tox: ${{ steps.scope.outputs.tox }}
+      docs: ${{ steps.scope.outputs.docs }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -47,11 +48,13 @@ jobs:
           # The actions below push with an App token; the checkout's own credentials would win over it.
           persist-credentials: false
 
-      # A job cannot filter on `paths:`, so decide here. A push whose previous
+      # techdocs-publish.yml used to filter on `paths:`. A job cannot, so decide here. A push whose previous
       # head is not in the clone (a force push) does everything.
       #
       #   tox      pyproject.toml or tox.ini changed: re-warm the .tox cache (its key hashes them).
       #   release  VERSION changed: the merge is a release, so fold, tag and release it.
+      #   docs     docs/, mkdocs.yml, catalog-info.yaml or one of the root pages docs/ symlinks
+      #            (README, DEVELOPMENT, AGENTS, CONTRIBUTING) changed: publish the TechDocs.
       - name: Scope of the push
         id: scope
         env:
@@ -61,21 +64,30 @@ jobs:
           set -euo pipefail
           tox=true
           release=true
+          docs=true
           if git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             files="$(git diff --name-only "${BEFORE}" "${AFTER}")"
             tox=false
             release=false
+            docs=false
             if printf '%s\n' "${files}" | grep -qE '^(pyproject\.toml|tox\.ini|[^/]+/pyproject\.toml)$'; then
               tox=true
             fi
             if printf '%s\n' "${files}" | grep -qxF 'VERSION'; then
               release=true
             fi
+            if printf '%s\n' "${files}" | grep -qE '^(docs/|mkdocs\.yml$|catalog-info\.yaml$|(README|DEVELOPMENT|AGENTS|CONTRIBUTING)\.md$)'; then
+              docs=true
+            fi
           fi
           echo "tox: ${tox}"
           echo "release: ${release}"
-          echo "tox=${tox}" >> "$GITHUB_OUTPUT"
-          echo "release=${release}" >> "$GITHUB_OUTPUT"
+          echo "docs: ${docs}"
+          {
+            echo "tox=${tox}"
+            echo "release=${release}"
+            echo "docs=${docs}"
+          } >> "$GITHUB_OUTPUT"
 
       # The changelog App, not tnoff-ci: the only identity that may push the fold commit to a protected main
       # (tnoff/terraform#341). tag and mirror-dispatch use tnoff-ci.
@@ -138,3 +150,28 @@ jobs:
         with:
           python_version: ${{ matrix.python }}
           warm_only: 'true'
+
+  # Builds this repo's mkdocs.yml + docs/ with @techdocs/cli and publishes to the S3-compatible TechDocs bucket.
+  # The backstage backend runs with techdocs.builder: external because it has no Docker, so something else has
+  # to build and publish -- see docker-apps + tnoff/backstage#20.
+  #
+  # Publishes with a short-lived OCI token from this job's GitHub OIDC identity, not a stored S3 key
+  # (tnoff/terraform#217). OCI maps this repo's push to main to the user that may write only its own
+  # default/component/ prefix in the TechDocs bucket (tnoff/terraform oci/techdocs-publishers.tf). That trust is
+  # keyed on the push's `sub`, not on a workflow file name, so folding techdocs-publish.yml into this file keeps it.
+  techdocs:
+    name: Publish TechDocs
+    needs: release
+    if: needs.release.outputs.docs == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/techdocs-publish-oidc.yml@717d50d682ec44c1e8a7b73e18f12a90735cc4d8  # techdocs-publish-oidc-v1.1.2
+    with:
+      entity_ref: default/Component/dappertable
+      techdocs_bucket_name: backstage_techdocs
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}

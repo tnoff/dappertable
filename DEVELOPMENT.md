@@ -71,8 +71,15 @@ Three files in `.github/workflows/`, plus the fleet failure notifier:
   `.github/` change; spellcheck when `README.md`, `.spellcheck/` or `.github/` change; the workflow contracts check
   when `.github/` changes. The secret scan always runs. The lists are in the `changes` job, so a new top-level
   source directory has to be added there.
-- `cd.yml` runs on pushes to `main`: release and mirror, and a tox cache re-warm when `pyproject.toml` or `tox.ini` changed.
+- `cd.yml` runs on pushes to `main`: release, mirror and docs, and a tox cache re-warm when `pyproject.toml` or `tox.ini` changed.
 - `scheduled.yml` runs weekly, and by hand from the Actions tab. The weekly run does Renovate, branch cleanup and
   a full tox run on every interpreter (the coverage report is kept as an artifact for 30 days, and a failure
   alerts like any other). A manual run does Renovate only, unless you tick branch cleanup or set `tox` to `cache`
   (build the environments and save the cache for pull requests) or `full`.
+
+## Documentation
+
+The docs are published to Backstage TechDocs (`mkdocs.yml`, with `docs/` holding symlinks to `README.md`,
+`DEVELOPMENT.md`, `AGENTS.md` and `CONTRIBUTING.md`, so there is one copy of each page). `cd.yml` rebuilds and
+publishes them when `docs/`, `mkdocs.yml`, `catalog-info.yaml` or one of those four files changes. Keep links
+between the pages relative (`[AGENTS.md](AGENTS.md)`) so they work in both GitHub and TechDocs.
