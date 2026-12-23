@@ -114,7 +114,9 @@ jobs:
     name: Tests (${{ matrix.python }})
     needs: changes
     if: needs.changes.outputs.tests == 'true'
-    runs-on: ubuntu-26.04
+    # Trial on the 1 vCPU runner (docker-apps#1872): no apt packages, no Docker, wheels only. Legs ran 11 to 32 s on
+    # ubuntu-26.04; if they are not much slower here, the rest of the fleet's tox jobs can follow.
+    runs-on: ubuntu-slim
     strategy:
       # One failing interpreter should not hide the others.
       fail-fast: false
