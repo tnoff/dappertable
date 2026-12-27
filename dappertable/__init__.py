@@ -311,11 +311,13 @@ class DapperTable():
                 self._length_per_message = pagination_options.length_per_message - string_width(self._enclosure_start) - string_width(self._enclosure_end)
                 if self._length_per_message < 1:
                     raise DapperTableError(f'Invalid value for length per message: {pagination_options.length_per_message}')
-                # Validate prefix/suffix don't exceed pagination length
-                if string_width(prefix) > pagination_options.length_per_message:
-                    raise DapperTableError(f'Prefix length ({string_width(prefix)}) exceeds pagination length ({pagination_options.length_per_message})')
-                if string_width(suffix) > pagination_options.length_per_message:
-                    raise DapperTableError(f'Suffix length ({string_width(suffix)}) exceeds pagination length ({pagination_options.length_per_message})')
+                # Validate prefix/suffix still fit on a page once the enclosures are counted, because a
+                # prefix-only or suffix-only page is rendered as affix + enclosure_start + enclosure_end
+                enclosure_width = string_width(enclosure_start) + string_width(enclosure_end)
+                if string_width(prefix) + enclosure_width > pagination_options.length_per_message:
+                    raise DapperTableError(f'Prefix length ({string_width(prefix)}) exceeds pagination length ({pagination_options.length_per_message}) after enclosures ({enclosure_width})')
+                if string_width(suffix) + enclosure_width > pagination_options.length_per_message:
+                    raise DapperTableError(f'Suffix length ({string_width(suffix)}) exceeds pagination length ({pagination_options.length_per_message}) after enclosures ({enclosure_width})')
 
         # Headers
         self._headers = None
