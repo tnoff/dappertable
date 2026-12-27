@@ -420,6 +420,27 @@ def test_prefix_exceeds_length():
         DapperTable(pagination_options=PaginationLength(5), prefix='TOOLONG')
     assert 'Prefix length (7) exceeds pagination length (5)' in str(error.value)
 
+def test_prefix_with_enclosures_exceeds_length():
+    """A 9 character prefix plus <> cannot fit a limit of 10"""
+    with pytest.raises(DapperTableError) as error:
+        DapperTable(pagination_options=PaginationLength(10), prefix='123456789',
+                    enclosure_start='<', enclosure_end='>')
+    assert 'Prefix length (9) exceeds pagination length (10) after enclosures (2)' in str(error.value)
+
+def test_suffix_with_enclosures_exceeds_length():
+    """A 9 character suffix plus <> cannot fit a limit of 10"""
+    with pytest.raises(DapperTableError) as error:
+        DapperTable(pagination_options=PaginationLength(10), suffix='123456789',
+                    enclosure_start='<', enclosure_end='>')
+    assert 'Suffix length (9) exceeds pagination length (10) after enclosures (2)' in str(error.value)
+
+def test_prefix_and_enclosures_exactly_fill_length():
+    """An 8 character prefix plus <> fits a limit of 10 as a prefix-only first page"""
+    table = DapperTable(pagination_options=PaginationLength(10), prefix='12345678',
+                        enclosure_start='<', enclosure_end='>')
+    table.add_row('a')
+    assert table.render() == ['12345678<>', '<a>']
+
 def test_suffix_exceeds_length():
     """Test error when suffix alone exceeds pagination length"""
     with pytest.raises(DapperTableError) as error:
