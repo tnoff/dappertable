@@ -226,17 +226,8 @@ def _chunk_list_by_length(input_list: List[DapperRow], max_length: int,
         if current_rows:  # If there are already rows, we need a newline before this one
             item_size_to_add += 1
 
-        # If first item doesn't fit with prefix, create empty chunk with just prefix
-        if is_first_chunk and item_size_to_add > available_space:
-            # Create empty chunk for prefix, then continue with normal chunking
-            new_rows.append([])
-            is_first_chunk = False
-            available_space = max_length
-            # Recalculate since we're now in a new chunk (first item, no newline needed)
-            item_size_to_add = item_width
-
         if current_size + item_size_to_add > available_space:
-            # Current chunk is full, start new chunk
+            # Only a first row that cannot fit with the prefix leaves an empty chunk.
             new_rows.append(current_rows)
             current_rows = []
             current_size = 0
@@ -258,6 +249,8 @@ def _chunk_list_by_length(input_list: List[DapperRow], max_length: int,
             last_chunk = new_rows[-1]
             # Calculate total size including newlines between rows
             last_chunk_size = sum(string_width(row.content) for row in last_chunk)
+            if len(new_rows) == 1:
+                last_chunk_size += string_width(prefix)
             if len(last_chunk) > 1:
                 last_chunk_size += len(last_chunk) - 1  # Add newlines between rows
 
