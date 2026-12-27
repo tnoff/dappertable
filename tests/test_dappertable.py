@@ -465,6 +465,25 @@ def test_prefix_suffix_single_page():
     assert len(result) == 1
     assert result[0] == 'START\nrow1\nrow2\nEND'
 
+def test_long_second_row_keeps_first_row_with_prefix():
+    table = DapperTable(pagination_options=PaginationLength(10), prefix='abc')
+    table.add_row('123')
+    table.add_row('1234567')
+    assert table.render() == ['abc123', '1234567']
+
+def test_single_page_counts_both_prefix_and_suffix():
+    table = DapperTable(pagination_options=PaginationLength(10), prefix='abc', suffix='def')
+    table.add_row('12345')
+    assert table.render() == ['abc12345', 'def']
+
+def test_prefix_suffix_with_enclosures_at_length_limit():
+    table = DapperTable(pagination_options=PaginationLength(10), prefix='abc', suffix='def',
+                        enclosure_start='<', enclosure_end='>')
+    table.add_row('12')
+    assert table.render() == ['abc<12>def']
+    table.add_row('3')
+    assert table.render() == ['abc<12>', '<3>def']
+
 def test_prefix_suffix_row_too_long_with_suffix():
     """Test that suffix gets its own page when row doesn't fit with it"""
     x = DapperTable(pagination_options=PaginationLength(10), suffix='SUFFIX')
