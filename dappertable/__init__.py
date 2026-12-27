@@ -227,7 +227,8 @@ def _chunk_list_by_length(input_list: List[DapperRow], max_length: int,
             item_size_to_add += 1
 
         if current_size + item_size_to_add > available_space:
-            # Only a first row that cannot fit with the prefix leaves an empty chunk.
+            # Chunk is full. current_rows is empty only when the first row cannot fit with
+            # the prefix, which leaves a prefix-only first page.
             new_rows.append(current_rows)
             current_rows = []
             current_size = 0
