@@ -5,6 +5,12 @@ All notable changes to DapperTable will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.19] - 2027-01-01
+
+### Changed
+
+- Fixed `zero_pad` leaving the tenth row unpadded and keeping the extra digit after `remove_row`: rows are now refreshed whenever the row count changes digit width.
+
 ## [1.1.18] - 2026-12-27
 
 ### Changed
