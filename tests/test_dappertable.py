@@ -259,6 +259,28 @@ def test_leading_zeros():
     assert '00 ||' in x.render()
     assert '10 ||' in x.render()
 
+@pytest.mark.parametrize('count', [10, 100])
+def test_zero_padding_at_digit_boundary(count):
+    table = DapperTable(columns=Columns(Column('Pos', 3, zero_pad=True)))
+    for i in range(count):
+        table.add_row([str(i)])
+    assert table.render().splitlines()[2:] == [
+        str(i).zfill(len(str(count))) for i in range(count)
+    ]
+
+    table.remove_row(count - 1)
+    assert table.render().splitlines()[2:] == [
+        str(i).zfill(len(str(count - 1))) for i in range(count - 1)
+    ]
+
+def test_zero_padding_preserves_raw_edits():
+    table = DapperTable(columns=Columns(Column('Pos', 3, zero_pad=True)))
+    for i in range(9):
+        table.add_row([str(i)])
+    table.get_pages()[2].edit('raw')
+    table.add_row(['9'])
+    assert table.render().splitlines()[2:4] == ['raw', '01']
+
 def test_cjk_spacing_scenarios():
     # Test with multi-column table with CJK content
     headers = [Column('Title', 10), Column('Extra', 5)]

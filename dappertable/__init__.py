@@ -405,28 +405,16 @@ class DapperTable():
         row_string = row_string.rstrip(' ')
         return DapperRow(row_string, row, zero_padding_value=padding)
 
-    def __reset_zero_pad(self, current_index: int) -> bool:
+    def __reset_zero_pad(self, previous_count: int) -> None:
         '''
-        Reset zero pad on previous rows
+        Refresh formatted rows when the row count changes digit width.
         '''
-        if not self._contains_zero_pad:
-            return False
-        # Format previous rolls to make sure leading prefixes is set
-        padding_check = None
-        for idx in range(current_index - 1, -1, -1):
-            row = self._rows[idx]
-            if padding_check is None:
-                for (count, item) in enumerate(row.input_values):
-                    # If the padding is already fine, lets just return
-                    if self._headers[count].zero_pad:
-                        padding = self._check_padding_zeros(item)
-                        if padding == row.zero_padding_value:
-                            return True
-                        # Else lets keep going
-                        padding_check = False
-                        break
-            self._rows[idx] = self._format_row(row.input_values)
-        return True
+        if not self._contains_zero_pad or len(str(previous_count)) == len(str(len(self._rows))):
+            return
+        for idx, row in enumerate(self._rows):
+            # DapperRow.edit replaces the column values with a raw string.
+            if isinstance(row.input_values, list):
+                self._rows[idx] = self._format_row(row.input_values)
 
     def add_row(self, row: List[str] | str) -> int:
         '''
@@ -475,6 +463,7 @@ class DapperTable():
             del self._rows[index]
         except IndexError as exc:
             raise DapperTableError('Invalid deletion index') from exc
+        self.__reset_zero_pad(len(self._rows) + 1)
         return True
 
     def get_pages(self) -> List[DapperRow]:
